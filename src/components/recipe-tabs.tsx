@@ -1,6 +1,12 @@
 'use client';
 
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -181,6 +187,7 @@ const LABELS = {
   ingredients: 'Ingredients',
   method: 'Method',
   core: 'Core',
+  batches: 'Batches',
   science: 'Science',
   revisions: 'Revisions',
   variations: 'Variations',
@@ -432,6 +439,7 @@ const PANEL_SHOWN: Partial<Record<TabKey, string>> = {
     'recipe:group-data-[active=ingredients]/panels:flex',
   ),
   core: 'group-data-[active=core]/panels:flex',
+  batches: 'group-data-[active=batches]/panels:flex',
   science: 'group-data-[active=science]/panels:flex',
   revisions: 'group-data-[active=revisions]/panels:flex',
   variations: 'group-data-[active=variations]/panels:flex',
@@ -467,6 +475,7 @@ export function RecipeTabs({
   ingredients,
   method,
   core,
+  batches,
   science,
   revisions,
   variations,
@@ -486,6 +495,14 @@ export function RecipeTabs({
    * one (R-SCR-27).
    */
   core?: ReactNode;
+  /**
+   * The pull tracker: what each piece of the newest run weighed when it went
+   * up, what the scale must read to take it down, and when. Beside Core and
+   * before Science because it is what a cook opens at the drying box, and
+   * Science is what they read afterwards. Omitted when no run of this
+   * recipe recorded a hung weight (R-SCR-27).
+   */
+  batches?: ReactNode;
   science?: ReactNode;
   revisions?: ReactNode;
   /**
@@ -523,6 +540,7 @@ export function RecipeTabs({
   if (ingredients) panels.push({ key: 'ingredients', content: ingredients });
   panels.push({ key: 'method', content: method });
   if (core) panels.push({ key: 'core', content: core });
+  if (batches) panels.push({ key: 'batches', content: batches });
   if (science) panels.push({ key: 'science', content: science });
   if (revisions) panels.push({ key: 'revisions', content: revisions });
   if (variations) panels.push({ key: 'variations', content: variations });
@@ -550,6 +568,44 @@ export function RecipeTabs({
 
   const buttons = useRef(new Map<TabKey, HTMLButtonElement | null>());
 
+  /*
+   * A tab change brings the top of the panels back into view.
+   *
+   * Every panel stays mounted and the page does not move when the stylesheet
+   * swaps one for another, so a reader who scrolled down through a long
+   * method and pressed Core landed in the middle of Core, or past its end
+   * into the page foot. The fix scrolls only when the top of the panels is
+   * ABOVE the viewport: a reader who is already looking at the strip is not
+   * moved at all.
+   *
+   * It clears the sticky header by reading `--header-h`, which C-20
+   * publishes for this reason, and the 8px is the strip's own `top` offset
+   * at ≤900. `behavior: 'auto'` follows the reader's own setting for smooth
+   * scrolling rather than forcing an animation on somebody who turned
+   * motion off. The first render is skipped: opening the page is not a tab
+   * change.
+   */
+  const root = useRef<HTMLDivElement>(null);
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    const node = root.current;
+    if (!node) return;
+    const header =
+      Number.parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          '--header-h',
+        ),
+      ) || 0;
+    const top = node.getBoundingClientRect().top + window.scrollY - header - 8;
+    if (window.scrollY > top) {
+      window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
+    }
+  }, [active]);
+
   /* R-ACC-07 implies the APG tabs pattern: one tab stop for the whole
      strip, and Left/Right/Home/End to move within it. Selection follows
      focus, which is the APG default when every panel is already mounted. */
@@ -575,6 +631,7 @@ export function RecipeTabs({
 
   return (
     <div
+      ref={root}
       className={LAYOUT}
       data-recipe=""
       data-active={active}
