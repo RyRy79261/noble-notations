@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getRecipeBySlug } from '@/lib/queries/cached';
+import { getExperiment, getRecipeBySlug } from '@/lib/queries/cached';
 import { safeRead } from '@/lib/safe';
 import { RecipeDetail } from '@/components/recipe-detail';
 import { DatabaseNotice } from '@/components/database-notice';
@@ -80,10 +80,26 @@ export default async function RecipePage({ params }: Params) {
   }
   if (!recipe) notFound();
 
+  /* The runs in full, for the Batches panel. `RecipeView.experiments` is
+     the slug, the title and the date only; the pull tracker needs every
+     observation. One cached read per run, and a run that fails to read is
+     left out of the panel rather than taking the recipe down with it. */
+  const { data: runs } = await safeRead(
+    async () =>
+      (
+        await Promise.all(
+          recipe.experiments.map((experiment) =>
+            getExperiment(experiment.slug),
+          ),
+        )
+      ).filter((run) => run !== null),
+    [],
+  );
+
   return (
     <>
       <JsonLd data={recipeJsonLd(recipe)} />
-      <RecipeDetail recipe={recipe} isHistorical={false} />
+      <RecipeDetail recipe={recipe} isHistorical={false} runs={runs} />
     </>
   );
 }

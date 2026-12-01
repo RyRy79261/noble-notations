@@ -81,6 +81,7 @@ import { Announcer } from './announcer';
 import { SiteHeader } from '@/components/f/site-header';
 import { SkipLink } from '@/components/f/skip-link';
 import { HeaderHeight } from '@/components/header-height';
+import { ScrollToTop } from '@/components/scroll-to-top';
 
 /**
  * THE PAGE FOOT IS A PARALLEL ROUTE, AND THIS IS WHY.
@@ -221,6 +222,11 @@ export default function RootLayout({
               content — the list control alone moves it — and not on the
               width. */}
           <HeaderHeight />
+
+          {/* A new page opens at its top. The App Router only scrolls the
+              first segment that changed into view, and this layout changes
+              two at once. See the note in the component. */}
+          <ScrollToTop />
 
           {/*
            * R-ACC-04: `tabIndex` so "Skip to content" actually moves focus.

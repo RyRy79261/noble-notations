@@ -1359,6 +1359,15 @@ export function registerTools(server: McpServer): void {
         'against them — use a consistent `metric` name across runs ' +
         '("initial_weight", "final_weight", "days_to_cut") so batches can be ' +
         'compared.\n\n' +
+        'A run that dries to a target weight loss gets a pull tracker on the ' +
+        "recipe's Batches tab. It reads these metrics. Hung weight: " +
+        '`initial_weight`, net of the hook. A weighing while the piece hangs: ' +
+        '`weight`, net, with `recordedAt`. The weighing when it comes down: ' +
+        '`final_weight`, net, with `recordedAt`, and `days_to_cut`. The rule ' +
+        'for the whole run goes on an observation with no `item`: ' +
+        '`target_loss_min_percent`, `target_loss_max_percent` and ' +
+        '`hook_weight`. The same metric on an item changes the rule for that ' +
+        'piece only.\n\n' +
         'A field that you leave out keeps the value the store holds. A ' +
         'second call that adds one observation does not clear the cost, the ' +
         'dates or the recipe. `title` is the exception: it is required, so ' +

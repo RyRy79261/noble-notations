@@ -80,13 +80,20 @@ import { CardGrid, RecipeCard } from '@/components/f/recipe-card';
 import { Revision } from '@/components/f/revision';
 import { Section360 } from '@/components/f/section-label';
 import { Measure, Stat } from '@/components/f/stat';
-import type { NoteView, RecipeView, StepView } from '@/lib/queries/read';
+import type {
+  ExperimentView,
+  NoteView,
+  RecipeView,
+  StepView,
+} from '@/lib/queries/read';
+import { buildRunTracker } from '@/lib/pull-tracker';
 import { RECORD_IMAGE_SIZES, storedImageSrcSet } from '@/lib/images/widths';
 import { cardSummary, revisionOrdinal } from '@/lib/site';
 import { cn } from '@/lib/utils';
 
 import { IngredientChecklist } from './ingredient-checklist';
 import { Markdown } from './markdown';
+import { PullTracker } from './pull-tracker';
 import { RecipeTabs } from './recipe-tabs';
 import {
   CookingModeButton,
@@ -558,9 +565,16 @@ export function RecipeDetail({
   recipe,
   isHistorical,
   currentRevisionNumber = recipe.revisionNumber,
+  runs = [],
 }: {
   recipe: RecipeView;
   isHistorical: boolean;
+  /**
+   * This recipe's runs in full, newest first, for the Batches panel. Only
+   * the current recipe page reads them: a superseded revision is history,
+   * and a drying box is about now. Empty means no panel.
+   */
+  runs?: ExperimentView[];
   /**
    * The revision that is CURRENT, which is not always the one being read and
    * is not `recipe.revisionNumber`.
@@ -632,6 +646,13 @@ export function RecipeDetail({
       recipe: link.recipe,
     })),
   ];
+
+  /* The pull trackers, newest run first. A run with no hung weight on any
+     piece has nothing to track and is not drawn. */
+  const trackers = runs
+    .map((run) => buildRunTracker(run))
+    .filter((tracker) => tracker !== null);
+  const [newestRun, ...earlierRuns] = trackers;
 
   // A tab with nothing behind it is a dead control (R-SCR-27), and most
   // recipes carry neither a science note nor a recorded run.
@@ -1240,6 +1261,65 @@ export function RecipeDetail({
                     ) ?? null
                   }
                 />
+              ) : undefined
+            }
+            /* ── Batches: the pull tracker ──────────────────────────────── */
+            batches={
+              newestRun ? (
+                <>
+                  <Band
+                    data-batches=""
+                    label={newestRun.title}
+                    meta={
+                      newestRun.startedAt
+                        ? `Hung ${stamp(newestRun.startedAt)}`
+                        : undefined
+                    }
+                  >
+                    <PullTracker
+                      run={newestRun}
+                      href={`/recipes/${recipe.slug}/batch-logs/${newestRun.slug}`}
+                    />
+                  </Band>
+                  {earlierRuns.length > 0 ? (
+                    <Band
+                      label="Earlier runs"
+                      meta={String(earlierRuns.length)}
+                      bodyClassName="gap-0"
+                    >
+                      {earlierRuns.map((run) => (
+                        <details
+                          key={run.slug}
+                          className={cn(
+                            'group/run w-full py-3',
+                            '[border-style:solid] [border-width:0px_0px_1px_0px] border-b-hair-2',
+                          )}
+                        >
+                          <summary
+                            className={cn(
+                              'flex cursor-pointer list-none flex-row items-baseline gap-3',
+                              '[&::-webkit-details-marker]:hidden',
+                              FOCUS_RING,
+                            )}
+                          >
+                            <span className="text-17 font-serif font-medium text-ink">
+                              {run.title}
+                            </span>
+                            <span className="ml-auto text-09 font-mono tracking-label tabular-nums uppercase text-ink-3">
+                              {run.pulled} of {run.rows.length} pulled
+                            </span>
+                          </summary>
+                          <div className="pt-5">
+                            <PullTracker
+                              run={run}
+                              href={`/recipes/${recipe.slug}/batch-logs/${run.slug}`}
+                            />
+                          </div>
+                        </details>
+                      ))}
+                    </Band>
+                  ) : null}
+                </>
               ) : undefined
             }
             /* ── Science: Batch logs · The science ──────────────────────── */

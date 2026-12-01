@@ -9,6 +9,7 @@ import { SectionHead } from '@/components/f/section-label';
 import { Stat } from '@/components/f/stat';
 import { RecordImage, RecordImageGallery } from '@/components/record-image';
 import { cardinal, revisionOrdinal, roman } from '@/lib/site';
+import { PULL_SETTING_METRICS } from '@/lib/pull-tracker';
 import { cn } from '@/lib/utils';
 
 import { BatchLedger } from './batch-log-parts';
@@ -228,10 +229,16 @@ type Table = { columns: Column[]; rows: Row[] };
  * then the head cannot state one truthfully.
  */
 function pivot(log: ExperimentView): Table | null {
-  if (log.observations.length === 0) return null;
+  /* A run-level setting — the target loss, the hook — is an observation with
+     no item. It belongs to the whole run, so it is drawn in the ledger and
+     not as a row of dashes labelled `—` in the per-piece record. */
+  const observations = log.observations.filter(
+    (observation) => !isRunSetting(observation),
+  );
+  if (observations.length === 0) return null;
 
   const units = new Map<string, Set<string>>();
-  for (const observation of log.observations) {
+  for (const observation of observations) {
     const set = units.get(observation.metric) ?? new Set<string>();
     if (observation.unit) set.add(observation.unit);
     units.set(observation.metric, set);
@@ -245,7 +252,7 @@ function pivot(log: ExperimentView): Table | null {
   });
 
   const rows = new Map<string, Map<string, string>>();
-  for (const observation of log.observations) {
+  for (const observation of observations) {
     const key = observation.item ?? '—';
     const row = rows.get(key) ?? new Map<string, string>();
     const unit = units.get(observation.metric);
@@ -513,6 +520,38 @@ function ledger(log: ExperimentView): Figure[] {
   if (log.items.length > 0) {
     figures.push({ label: 'Pieces', value: String(log.items.length) });
   }
+
+  /* The run's pull settings, when it recorded them. The per-piece pull
+     weights are drawn on the recipe's Batches panel; the ledger states the
+     rule they come from. */
+  const setting = (metric: string) =>
+    log.observations.find(
+      (observation) =>
+        observation.item === null &&
+        observation.metric === metric &&
+        observation.value != null,
+    )?.value ?? null;
+  const single = setting('target_loss_percent');
+  const minLoss = setting('target_loss_min_percent') ?? single;
+  const maxLoss = setting('target_loss_max_percent') ?? single;
+  if (minLoss != null) {
+    figures.push({
+      label: 'Pull target',
+      value:
+        maxLoss != null && maxLoss !== minLoss
+          ? `${round(minLoss)}–${round(maxLoss)}%`
+          : `${round(minLoss)}%`,
+    });
+  }
+  const hook = log.observations.find(
+    (observation) =>
+      observation.item === null &&
+      observation.metric === 'hook_weight' &&
+      observation.value != null,
+  );
+  if (hook?.value != null) {
+    figures.push({ label: 'Hook', value: mass(hook.value, hook.unit ?? '') });
+  }
   if (log.scaleFactor != null && log.scaleFactor !== 1) {
     figures.push({ label: 'Scale', value: `×${log.scaleFactor}` });
   }
@@ -556,6 +595,13 @@ function mass(value: number, unit: string): string {
 
 function round(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);
+}
+
+function isRunSetting(observation: ExperimentView['observations'][number]) {
+  return (
+    observation.item === null &&
+    (PULL_SETTING_METRICS as readonly string[]).includes(observation.metric)
+  );
 }
 
 /**
