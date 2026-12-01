@@ -156,7 +156,7 @@ test('the guide and the instructions name only tools that exist', async () => {
   // Everything that looks like a tool name is matched, and anything left
   // over after the registry has been subtracted must be in the small list
   // below. That list is vocabulary this project uses that happens to be
-  // spelled the same way — a category type and three example metric names.
+  // spelled the same way — a category type and some metric names.
   // Adding to it is meant to be a deliberate act, because the alternative is
   // a check that matches nothing.
   const NOT_TOOLS = new Set([
@@ -164,6 +164,11 @@ test('the guide and the instructions name only tools that exist', async () => {
     'initial_weight',
     'final_weight',
     'days_to_cut',
+    // The run-level settings the pull tracker reads. `log_experiment`
+    // names them so an agent writes them; they are metric names, not tools.
+    'target_loss_min_percent',
+    'target_loss_max_percent',
+    'hook_weight',
     // The one name here that is named in order to be DENIED. Issue #54
     // asked for a `delete_image` tool, and the answer is that this
     // repository has one delete and it is soft — so `upload_image` and the
